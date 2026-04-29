@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+tts="$script_dir/tts-play"
+
+if [ -n "${1:-}" ]; then
+  exec "$tts" "$1"
+fi
+
+if command -v fd >/dev/null 2>&1; then
+  list() { fd -e md; }
+else
+  list() { find . -type f -name '*.md' -not -path '*/.*' | sed 's|^\./||'; }
+fi
+
+list | fzf \
+  --preview 'glow -s dark {}' \
+  --preview-window 'right:60%' \
+  --header $'enter: read   ctrl-t: speak   ctrl-o: read+speak   ctrl-s: stop   ctrl-r: re-synth' \
+  --bind "enter:execute(glow -p {})" \
+  --bind "ctrl-t:execute-silent((nohup $tts {} >/dev/null 2>&1 &))" \
+  --bind "ctrl-o:execute((nohup $tts {} >/dev/null 2>&1 &) ; glow -p {})" \
+  --bind "ctrl-s:execute-silent(pkill -F /tmp/mdread.pid 2>/dev/null || true)" \
+  --bind "ctrl-r:execute-silent((nohup $tts --force {} >/dev/null 2>&1 &))"
